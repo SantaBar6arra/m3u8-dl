@@ -1,0 +1,12 @@
+# downloaded video data: MPEG-TS segments share the .ts extension with
+# TypeScript, so they must never reach Prettier
+segment_*.ts
+*.m3u8
+mp4/
+
+# generated
+.output/
+.wxt/
+package-lock.json
+test/fixtures/
+tmp/

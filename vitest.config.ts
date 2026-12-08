@@ -1,0 +1,16 @@
+import { defineConfig } from "vitest/config";
+import { WxtVitest } from "wxt/testing/vitest-plugin";
+
+export default defineConfig({
+  plugins: [WxtVitest()],
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.ts", "test/**/*.test.ts"],
+    exclude: [
+      "**/segment_*.ts",
+      "test/fixtures/**",
+      "test/e2e/**",
+      "node_modules/**",
+    ],
+  },
+});

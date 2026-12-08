@@ -1,0 +1,144 @@
+// Service worker state. Nothing that matters is kept in memory: the service
+// worker is stopped after ~30 s idle, so state lives in storage.session
+// (survives SW restarts, not browser restarts). Settings live in
+// storage.local. Every read is `unknown` until a guard accepts it.
+
+import { browser } from "wxt/browser";
+import { isInteger, isRecord, isString } from "../lib/guards";
+import {
+  DEFAULT_CONCURRENCY,
+  isActivePhase,
+  isJobStatus,
+  type JobStatus,
+} from "../messages/job";
+import {
+  isDetectedPlaylist,
+  isSettings,
+  type DetectedPlaylist,
+  type PopupEvent,
+  SETTINGS_KEY,
+  type Settings,
+} from "../messages/popup";
+
+const JOB = "job";
+const PENDING_DOWNLOAD = "pendingDownload";
+const MAX_DETECTED = 50;
+const tabKey = (tabId: number): string => `tab:${String(tabId)}`;
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs state changes one at a time, in call order, so read-modify-write
+ * updates from concurrent events do not overwrite each other.
+ */
+export function serial<T>(fn: () => Promise<T>): Promise<T> {
+  const run = queue.then(fn, fn);
+  queue = run.catch((e: unknown) => {
+    console.error("m3u8dl: state update failed", e);
+  });
+  return run;
+}
+
+/** serial() for event handlers nobody awaits; failures are logged there. */
+export function enqueue(fn: () => Promise<unknown>): void {
+  serial(fn).catch(() => undefined);
+}
+
+export function broadcast(event: PopupEvent): void {
+  // Rejects when no popup is open; that is expected.
+  browser.runtime.sendMessage(event).catch(() => undefined);
+}
+
+async function read(area: "session" | "local", key: string): Promise<unknown> {
+  const items = await browser.storage[area].get(key);
+  return items[key];
+}
+
+export async function getJob(): Promise<JobStatus | null> {
+  const value = await read("session", JOB);
+  return isJobStatus(value) ? value : null;
+}
+
+function badgeText(status: JobStatus | null): string {
+  switch (status?.phase) {
+    case "starting":
+    case "saving":
+      return "...";
+    case "fetching":
+      return status.total > 0
+        ? `${String(Math.floor((status.done / status.total) * 100))}%`
+        : "...";
+    case "failed":
+      return "!";
+    default:
+      return "";
+  }
+}
+
+export async function setJob(status: JobStatus | null): Promise<void> {
+  if (status === null) {
+    await browser.storage.session.remove(JOB);
+  } else {
+    await browser.storage.session.set({ [JOB]: status });
+  }
+  broadcast({ target: "popup", type: "job", status });
+  await browser.action.setBadgeText({ text: badgeText(status) });
+  if (status?.phase === "failed") {
+    await browser.action.setBadgeBackgroundColor({ color: "#b00020" });
+  } else if (status !== null && isActivePhase(status.phase)) {
+    await browser.action.setBadgeBackgroundColor({ color: "#1a73e8" });
+  }
+}
+
+export interface PendingDownload {
+  downloadId: number;
+  jobId: string;
+}
+
+function isPendingDownload(x: unknown): x is PendingDownload {
+  return isRecord(x) && isInteger(x.downloadId) && isString(x.jobId);
+}
+
+export async function getPendingDownload(): Promise<PendingDownload | null> {
+  const value = await read("session", PENDING_DOWNLOAD);
+  return isPendingDownload(value) ? value : null;
+}
+
+export async function setPendingDownload(
+  p: PendingDownload | null,
+): Promise<void> {
+  if (p === null) {
+    await browser.storage.session.remove(PENDING_DOWNLOAD);
+  } else {
+    await browser.storage.session.set({ [PENDING_DOWNLOAD]: p });
+  }
+}
+
+export async function getDetected(tabId: number): Promise<DetectedPlaylist[]> {
+  const value = await read("session", tabKey(tabId));
+  return Array.isArray(value) ? value.filter(isDetectedPlaylist) : [];
+}
+
+export async function addDetected(tabId: number, url: string): Promise<void> {
+  const list = await getDetected(tabId);
+  if (list.some((d) => d.url === url)) {
+    return;
+  }
+  const next = [...list, { url, firstSeen: Date.now() }].slice(-MAX_DETECTED);
+  await browser.storage.session.set({ [tabKey(tabId)]: next });
+  broadcast({ target: "popup", type: "detected", tabId, detected: next });
+}
+
+export async function clearDetected(tabId: number): Promise<void> {
+  const key = tabKey(tabId);
+  const items = await browser.storage.session.get(key);
+  if (key in items) {
+    await browser.storage.session.remove(key);
+    broadcast({ target: "popup", type: "detected", tabId, detected: [] });
+  }
+}
+
+export async function getSettings(): Promise<Settings> {
+  const value = await read("local", SETTINGS_KEY);
+  return isSettings(value) ? value : { concurrency: DEFAULT_CONCURRENCY };
+}

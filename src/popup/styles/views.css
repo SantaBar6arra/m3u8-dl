@@ -1,0 +1,245 @@
+/* Layout and styling of the header and each view. */
+
+/* ---- header ------------------------------------------------------------ */
+
+/* Sticky: stays on top while the view scrolls. The negative margins and
+   padding stretch its background over the body's padding. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -12px -14px 12px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  font: 700 13px var(--mono);
+  color: var(--green);
+}
+
+.prompt {
+  color: var(--faint);
+  margin-left: 2px;
+}
+
+/* ---- list view --------------------------------------------------------- */
+
+.detected {
+  display: grid;
+  gap: 4px;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 3px 3px 10px;
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--green-dim);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.entry:hover {
+  border-color: var(--green-dim);
+  border-left-color: var(--green);
+  background: var(--surface-2);
+}
+
+/* Long URLs: at most two lines, then "..." (the full URL is the title). */
+.entry-url,
+.url {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.entry-url {
+  flex: 1;
+  min-width: 0;
+  font: 12px var(--mono);
+  word-break: break-all;
+}
+
+.paste {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+
+.paste input {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 7px;
+}
+
+.paste button {
+  padding-inline: 8px;
+}
+
+/* ---- source viewer ----------------------------------------------------- */
+
+.source .crumb {
+  align-items: center;
+}
+
+.source .crumb .url {
+  flex: 1;
+}
+
+#source {
+  display: block;
+  height: 380px;
+  resize: vertical;
+  font: 11px/1.5 var(--mono);
+  white-space: pre;
+  overflow: auto;
+  tab-size: 4;
+}
+
+.source .hint {
+  margin-top: 6px;
+}
+
+/* ---- detail view ------------------------------------------------------- */
+
+.crumb {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.url,
+.filename {
+  min-width: 0;
+  font: 600 12px var(--mono);
+  word-break: break-all;
+}
+
+.url {
+  color: var(--muted);
+}
+
+.filename {
+  color: var(--green);
+  margin-bottom: 10px;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 12px;
+}
+
+.stat {
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface-2);
+  font: 11px var(--mono);
+  color: var(--text);
+}
+
+.problems li {
+  margin: 4px 0;
+  padding-left: 12px;
+  position: relative;
+}
+
+.problems li::before {
+  content: "!";
+  position: absolute;
+  left: 0;
+  font-weight: 700;
+}
+
+.field {
+  display: block;
+  margin: 10px 0;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 4px;
+  font: 600 10px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+/* ---- job progress ------------------------------------------------------ */
+
+.bar {
+  height: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 6px,
+      rgb(0 0 0 / 0.18) 6px 12px
+    ),
+    linear-gradient(90deg, var(--green-dim), var(--green));
+  background-size:
+    17px 17px,
+    100% 100%;
+  box-shadow: 0 0 10px var(--green-glow);
+  transition: width 0.3s ease-out;
+  animation: stripes 0.8s linear infinite;
+}
+
+.progress-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.progress-text {
+  font: 12px var(--mono);
+  color: var(--text);
+}
+
+.pct {
+  font: 700 12px var(--mono);
+  color: var(--green);
+}
+
+.failures {
+  max-height: 200px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+
+.failures li {
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border-left: 2px solid var(--red);
+  background: var(--red-bg);
+  font: 12px var(--mono);
+}
+
+.failures small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  word-break: break-all;
+}

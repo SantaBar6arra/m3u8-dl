@@ -1,0 +1,146 @@
+/* Popup theme: black and green, dark only (no light theme is planned).
+   color-scheme makes native parts (select lists, scrollbars, number
+   spinners, autofill) render dark too. */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #050806;
+  --surface: #0b120d;
+  --surface-2: #101a13;
+  --border: #1b2a1f;
+  --border-strong: #2a4231;
+
+  --text: #d4e8d9;
+  --muted: #7a9682;
+  --faint: #4d6354;
+
+  --green: #39e57a;
+  --green-dim: #1f9c50;
+  --green-glow: rgb(57 229 122 / 0.18);
+  --on-green: #031007;
+
+  --red: #ff6b6b;
+  --red-bg: rgb(255 107 107 / 0.08);
+  --amber: #e8c547;
+
+  --radius: 6px;
+  --mono:
+    ui-monospace, "JetBrains Mono", "Cascadia Code", SFMono-Regular, Menlo,
+    Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  accent-color: var(--green);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  width: 420px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  background:
+    radial-gradient(120% 60% at 100% 0%, rgb(57 229 122 / 0.07), transparent),
+    var(--bg);
+  color: var(--text);
+  font: 13px/1.45 var(--sans);
+}
+
+::selection {
+  background: var(--green);
+  color: var(--on-green);
+}
+
+/* ---- text -------------------------------------------------------------- */
+
+h2 {
+  margin: 0 0 8px;
+  font: 600 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+p {
+  margin: 8px 0;
+}
+
+.hint,
+.muted {
+  color: var(--muted);
+}
+
+.ok {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.error {
+  color: var(--red);
+}
+
+.banner {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid rgb(255 107 107 / 0.35);
+  border-radius: var(--radius);
+  background: var(--red-bg);
+  word-break: break-word;
+}
+
+.pulse {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+/* ---- surfaces ---------------------------------------------------------- */
+
+.card {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+ul {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- scrollbars and motion --------------------------------------------- */
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 4px;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes stripes {
+  to {
+    background-position:
+      17px 0,
+      0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse,
+  .bar-fill {
+    animation: none;
+  }
+}

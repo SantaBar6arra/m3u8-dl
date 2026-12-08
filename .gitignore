@@ -1,0 +1,6 @@
+node_modules/
+.output/
+.wxt/
+# generated test media (scripts/make-fixtures.sh) and scratch output
+test/fixtures/
+tmp/

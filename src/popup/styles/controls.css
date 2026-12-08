@@ -1,0 +1,147 @@
+/* Form controls and buttons. Colors come from theme.css. */
+
+input[type="text"],
+input[type="url"],
+input[type="number"],
+select,
+textarea {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: 12px var(--mono);
+  outline: none;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+
+input::placeholder {
+  color: var(--faint);
+}
+
+input[type="number"] {
+  width: 6em;
+}
+
+select {
+  appearance: none;
+  padding-right: 26px;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--green) 50%),
+    linear-gradient(135deg, var(--green) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) 50%,
+    calc(100% - 9px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--green-glow);
+}
+
+button {
+  padding: 7px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 600 12px var(--sans);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    color 0.12s,
+    box-shadow 0.12s;
+}
+
+button:hover {
+  border-color: var(--green-dim);
+  color: var(--green);
+}
+
+button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--green-glow);
+  border-color: var(--green);
+}
+
+button.primary {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--on-green);
+}
+
+button.primary:hover {
+  background: #5cf094;
+  color: var(--on-green);
+  box-shadow: 0 0 16px var(--green-glow);
+}
+
+button.wide {
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+
+button:disabled,
+input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button:disabled:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* Square icon button (view, download). */
+button.icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+}
+
+button.icon:hover {
+  color: var(--green);
+}
+
+button.ghost {
+  background: transparent;
+}
+
+button.ghost:hover {
+  border-color: rgb(255 107 107 / 0.5);
+  color: var(--red);
+}
+
+button.back {
+  flex: none;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: 600 12px var(--mono);
+  color: var(--green-dim);
+}
+
+button.back:hover {
+  color: var(--green);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}

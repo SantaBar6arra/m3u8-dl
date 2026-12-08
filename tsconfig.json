@@ -1,0 +1,24 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    // Popup UI is Preact (src/entrypoints/popup). Vite's built-in transform
+    // reads these two options, so no Babel-based Preact plugin is needed.
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["node"]
+  },
+  // replaces the parent's exclude list, so its entries are repeated here
+  "exclude": [
+    "node_modules",
+    ".output",
+    "**/segment_*.ts",
+    "test/fixtures",
+    "tmp"
+  ]
+}

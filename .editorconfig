@@ -1,0 +1,8 @@
+root = true
+
+[*.{fs,fsi,fsx}]
+indent_style = space
+indent_size = 4
+max_line_length = 80
+insert_final_newline = true
+fsharp_multiline_bracket_style = stroustrup
