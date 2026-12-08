@@ -4,3 +4,6 @@ node_modules/
 # generated test media (scripts/make-fixtures.sh) and scratch output
 test/fixtures/
 tmp/
+
+# claude code artifacts
+.claude-artifacts/
