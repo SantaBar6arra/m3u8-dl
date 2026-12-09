@@ -1,28 +1,28 @@
-/* Popup theme: black and green, dark only (no light theme is planned).
-   color-scheme makes native parts (select lists, scrollbars, number
-   spinners, autofill) render dark too. */
+/* Popup theme: black and dark yellow, dark only (no light theme is
+   planned). color-scheme makes native parts (select lists, scrollbars,
+   number spinners, autofill) render dark too. */
 
 :root {
   color-scheme: dark;
 
-  --bg: #050806;
-  --surface: #0b120d;
-  --surface-2: #101a13;
-  --border: #1b2a1f;
-  --border-strong: #2a4231;
+  --bg: #080705;
+  --surface: #12100b;
+  --surface-2: #1a170f;
+  --border: #2a251a;
+  --border-strong: #433a25;
 
-  --text: #d4e8d9;
-  --muted: #7a9682;
-  --faint: #4d6354;
+  --text: #e6dfcc;
+  --muted: #968c73;
+  --faint: #635b48;
 
-  --green: #39e57a;
-  --green-dim: #1f9c50;
-  --green-glow: rgb(57 229 122 / 0.18);
-  --on-green: #031007;
+  --accent: #d4a52a;
+  --accent-dim: #94721a;
+  --accent-hover: #e6bb48;
+  --accent-glow: rgb(212 165 42 / 0.18);
+  --on-accent: #130e02;
 
   --red: #ff6b6b;
   --red-bg: rgb(255 107 107 / 0.08);
-  --amber: #e8c547;
 
   --radius: 6px;
   --mono:
@@ -30,7 +30,7 @@
     Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
-  accent-color: var(--green);
+  accent-color: var(--accent);
 }
 
 * {
@@ -46,15 +46,15 @@ body {
   margin: 0;
   padding: 12px 14px 14px;
   background:
-    radial-gradient(120% 60% at 100% 0%, rgb(57 229 122 / 0.07), transparent),
+    radial-gradient(120% 60% at 100% 0%, rgb(212 165 42 / 0.07), transparent),
     var(--bg);
   color: var(--text);
   font: 13px/1.45 var(--sans);
 }
 
 ::selection {
-  background: var(--green);
-  color: var(--on-green);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* ---- text -------------------------------------------------------------- */
@@ -77,7 +77,7 @@ p {
 }
 
 .ok {
-  color: var(--green);
+  color: var(--accent);
   font-weight: 600;
 }
 

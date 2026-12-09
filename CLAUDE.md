@@ -34,11 +34,12 @@ SW calls and state changes; components only call these), `api.ts`, pure
 the root; the sticky `Header` holds the paste field; each detected row has
 a view button, which opens the playlist text read-only in `SourceView` via
 the SW's `source` request, and a download button) and `styles/` (`theme.css` holds the color variables,
-then `controls.css`, `views.css`). The theme is black/green and dark only (no
+then `controls.css`, `views.css`). The theme is black/dark yellow (`--accent` variables) and dark only (no
 light theme is planned). Keep the element ids and button labels the e2e tests
 select by. Message unions and guards are in `src/messages/`.
 Host permissions are `<all_urls>` for now (D3), set in one place in
-`wxt.config.ts`.
+`wxt.config.ts`. The extension icons are `public/icon/{16,32,48,128}.png`
+(same colors as the theme); WXT adds them to the manifest by itself.
 
 ```sh
 npm install                 # also runs `wxt prepare` (generates .wxt/)

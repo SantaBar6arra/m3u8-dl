@@ -21,7 +21,7 @@
   display: inline-flex;
   align-items: center;
   font: 700 13px var(--mono);
-  color: var(--green);
+  color: var(--accent);
 }
 
 .prompt {
@@ -42,14 +42,14 @@
   gap: 4px;
   padding: 3px 3px 3px 10px;
   border: 1px solid var(--border);
-  border-left: 2px solid var(--green-dim);
+  border-left: 2px solid var(--accent-dim);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
 .entry:hover {
-  border-color: var(--green-dim);
-  border-left-color: var(--green);
+  border-color: var(--accent-dim);
+  border-left-color: var(--accent);
   background: var(--surface-2);
 }
 
@@ -132,7 +132,7 @@
 }
 
 .filename {
-  color: var(--green);
+  color: var(--accent);
   margin-bottom: 10px;
 }
 
@@ -197,11 +197,11 @@
       transparent 0 6px,
       rgb(0 0 0 / 0.18) 6px 12px
     ),
-    linear-gradient(90deg, var(--green-dim), var(--green));
+    linear-gradient(90deg, var(--accent-dim), var(--accent));
   background-size:
     17px 17px,
     100% 100%;
-  box-shadow: 0 0 10px var(--green-glow);
+  box-shadow: 0 0 10px var(--accent-glow);
   transition: width 0.3s ease-out;
   animation: stripes 0.8s linear infinite;
 }
@@ -220,7 +220,7 @@
 
 .pct {
   font: 700 12px var(--mono);
-  color: var(--green);
+  color: var(--accent);
 }
 
 .failures {

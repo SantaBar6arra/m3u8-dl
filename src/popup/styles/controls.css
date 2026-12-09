@@ -31,8 +31,8 @@ select {
   padding-right: 26px;
   cursor: pointer;
   background-image:
-    linear-gradient(45deg, transparent 50%, var(--green) 50%),
-    linear-gradient(135deg, var(--green) 50%, transparent 50%);
+    linear-gradient(45deg, transparent 50%, var(--accent) 50%),
+    linear-gradient(135deg, var(--accent) 50%, transparent 50%);
   background-position:
     calc(100% - 14px) 50%,
     calc(100% - 9px) 50%;
@@ -43,8 +43,8 @@ select {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--green);
-  box-shadow: 0 0 0 3px var(--green-glow);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 button {
@@ -63,26 +63,26 @@ button {
 }
 
 button:hover {
-  border-color: var(--green-dim);
-  color: var(--green);
+  border-color: var(--accent-dim);
+  color: var(--accent);
 }
 
 button:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--green-glow);
-  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+  border-color: var(--accent);
 }
 
 button.primary {
-  border-color: var(--green);
-  background: var(--green);
-  color: var(--on-green);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 button.primary:hover {
-  background: #5cf094;
-  color: var(--on-green);
-  box-shadow: 0 0 16px var(--green-glow);
+  background: var(--accent-hover);
+  color: var(--on-accent);
+  box-shadow: 0 0 16px var(--accent-glow);
 }
 
 button.wide {
@@ -115,7 +115,7 @@ button.icon {
 }
 
 button.icon:hover {
-  color: var(--green);
+  color: var(--accent);
 }
 
 button.ghost {
@@ -133,11 +133,11 @@ button.back {
   border: none;
   background: none;
   font: 600 12px var(--mono);
-  color: var(--green-dim);
+  color: var(--accent-dim);
 }
 
 button.back:hover {
-  color: var(--green);
+  color: var(--accent);
 }
 
 .actions {
