@@ -17,6 +17,12 @@ export interface JobSpec {
    * input. Null when the audio is muxed into the video segments (urls.fsx).
    */
   audioPlaylistUrl: string | null;
+  /**
+   * Prepended to relative segment and #EXT-X-MAP URIs of both playlists
+   * instead of resolving them against the playlist URL. Null: resolve
+   * normally. Validated by the service worker (hls/prefix.ts).
+   */
+  uriPrefix: string | null;
   /** Already sanitized, ends in .mp4. */
   filename: string;
   concurrency: number;
@@ -71,6 +77,7 @@ export function isJobSpec(x: unknown): x is JobSpec {
     isString(x.jobId) &&
     isString(x.mediaPlaylistUrl) &&
     isNullOr(x.audioPlaylistUrl, isString) &&
+    isNullOr(x.uriPrefix, isString) &&
     isString(x.filename) &&
     isInteger(x.concurrency) &&
     x.concurrency >= MIN_CONCURRENCY &&

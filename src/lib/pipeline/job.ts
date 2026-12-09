@@ -162,7 +162,7 @@ export class JobController {
       const what = track === "video" ? "the playlist" : "the audio playlist";
       throw new JobFailure(`could not load ${what}: ${errorMessage(e)}`);
     }
-    const parsed = parsePlaylist(text, url);
+    const parsed = parsePlaylist(text, url, this.spec.uriPrefix);
     if (!parsed.ok) {
       throw new JobFailure(`${track}: ${parsed.error}`);
     }

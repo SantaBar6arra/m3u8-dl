@@ -33,6 +33,7 @@ function spec(url: string, p: Partial<JobSpec> = {}): JobSpec {
     jobId: "test",
     mediaPlaylistUrl: url,
     audioPlaylistUrl: null,
+    uriPrefix: null,
     filename: "out.mp4",
     concurrency: 6,
     maxAttempts: 3,
@@ -111,6 +112,21 @@ describe.skipIf(!hasFfmpeg())("JobController end to end (Node)", () => {
     expect(decodeErrors(file)).toBe("");
     expect(seen.at(0)).toEqual({ done: 0, total: 8, bytes: 0 });
     expect(seen.at(-1)?.done).toBe(8);
+  });
+
+  it("fetches relative segments through the URL prefix when one is given", async () => {
+    const before = server.requests.length;
+    const out = await controller(
+      spec(`${server.base}/plain/index.m3u8`, {
+        uriPrefix: `${server.base}/norange/plain/`,
+      }),
+    ).run(() => undefined);
+    expect(await bytesOf(out)).toEqual(plainBytes);
+    const segs = server.requests
+      .slice(before)
+      .filter((r) => r.includes("segment_"));
+    expect(segs.length).toBe(8);
+    expect(segs.every((r) => r.startsWith("/norange/plain/"))).toBe(true);
   });
 
   // midgop is cut like the real streams (mid-GOP, B-frames); mux.js turned

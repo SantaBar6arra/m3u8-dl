@@ -146,6 +146,35 @@ all.m4s
     ]);
   });
 
+  it("prefixes relative segment and map URIs, but not keys or absolute ones", () => {
+    const cdn = "https://media.example.org/store/";
+    const r = parsePlaylist(
+      `#EXTM3U
+#EXT-X-KEY:METHOD=AES-128,URI="key.bin",IV=0x1
+#EXT-X-MAP:URI="init.mp4"
+#EXTINF:4,
+a.m4s
+#EXTINF:4,
+https://other.example.net/b.m4s
+#EXT-X-ENDLIST`,
+      BASE,
+      cdn,
+    );
+    if (!r.ok || r.playlist.kind !== "media") {
+      throw new Error(JSON.stringify(r));
+    }
+    const p = r.playlist;
+    expect(p.maps.map((m) => m.url)).toEqual([`${cdn}init.mp4`]);
+    expect(p.segments.map((s) => s.url)).toEqual([
+      `${cdn}a.m4s`,
+      "https://other.example.net/b.m4s",
+    ]);
+    const key = p.segments[0]?.key;
+    expect(key?.method === "AES-128" ? key.uri : null).toBe(
+      "https://cdn.example.com/videos/content-1/key.bin",
+    );
+  });
+
   it("rejects a byte range without an offset and nothing before it", () => {
     const r = parsePlaylist(
       "#EXTM3U\n#EXT-X-BYTERANGE:100\n#EXTINF:1,\na.ts\n",

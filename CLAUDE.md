@@ -163,6 +163,23 @@ bracket style, as Fantomas applies it).
   else the first) only when the chosen variant has them, and `ffmpegArgs(true)`
   adds `-i audio-local.m3u8` and maps `1:a:0` instead of `0:a:0`. Without
   separate audio, `FFMPEG_ARGS` is used unchanged.
+- **URL prefix** (`src/lib/hls/prefix.ts`): an optional field in the job
+  form. When set, relative segment and `#EXT-X-MAP` URIs of both playlists
+  become `prefix + uri` (plain text join) instead of resolving against the
+  playlist URL; absolute URIs, keys and master playlist entries are not
+  changed. `JobSpec.uriPrefix`, checked by the popup and again by the SW.
+- **The page's request headers are replayed** on the extension's own
+  requests (`src/lib/headers.ts`, `src/sw/headers.ts`), because some sites
+  check Origin, User-Agent and the like. The SW captures them with
+  `webRequest.onSendHeaders` (`extraHeaders`, so Origin/Referer/Cookie show)
+  and keeps them on each detected playlist; `fetch` may not set Origin,
+  Referer, User-Agent or Cookie, so `declarativeNetRequest` session rules
+  (`declarativeNetRequestWithHostAccess`) set them on requests from the
+  extension outside tabs: one rule per inspect/source fetch (exact URL), one
+  for the running job, removed when the job ends (`setJob`). Host, Range,
+  connection and conditional headers are not replayed. Pasted URLs have no
+  headers. The e2e test checks Origin, User-Agent and a custom header
+  arrive on every segment request.
 - **Scaffold: WXT 0.21.5** (pinned; 0.x can break), `srcDir: "src"`,
   auto-imports off (`imports: false`): import `browser` from `wxt/browser`
   and `defineBackground` from `wxt/utils/define-background` explicitly. Run

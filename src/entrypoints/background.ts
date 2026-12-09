@@ -7,7 +7,9 @@ import { defineBackground } from "wxt/utils/define-background";
 import { isPlaylistResponse } from "../lib/detect";
 import { sanitizeFilename } from "../lib/filename";
 import { errorMessage } from "../lib/guards";
+import { replayableHeaders, type HttpHeader } from "../lib/headers";
 import { describePlaylist } from "../lib/hls/inspect";
+import { normalizeUriPrefix, uriPrefixProblem } from "../lib/hls/prefix";
 import { fetchText, withRetry } from "../lib/net/retry";
 import { isActivePhase, type JobSpec } from "../messages/job";
 import { isOffscreenEvent, type OffscreenEvent } from "../messages/offscreen";
@@ -20,6 +22,11 @@ import {
   type StartSpec,
   type TabState,
 } from "../messages/popup";
+import {
+  removeStaleRules,
+  setJobHeaders,
+  withPlaylistHeaders,
+} from "../sw/headers";
 import {
   closeOffscreen,
   ensureOffscreen,
@@ -41,6 +48,32 @@ import {
 
 const INSPECT_POLICY = { maxAttempts: 2, backoffMs: [500], timeoutMs: 15_000 };
 
+/**
+ * Request headers seen by onSendHeaders, by request id, until
+ * onHeadersReceived shows whether the response is a playlist. In memory:
+ * both events of one request arrive within the same service worker life.
+ */
+const sentHeaders = new Map<string, HttpHeader[]>();
+const MAX_SENT_HEADERS = 500;
+
+function rememberHeaders(requestId: string, headers: HttpHeader[]): void {
+  sentHeaders.delete(requestId);
+  sentHeaders.set(requestId, headers);
+  // Requests that fail before their response never reach onHeadersReceived.
+  for (const old of sentHeaders.keys()) {
+    if (sentHeaders.size <= MAX_SENT_HEADERS) {
+      break;
+    }
+    sentHeaders.delete(old);
+  }
+}
+
+function takeHeaders(requestId: string): HttpHeader[] {
+  const headers = sentHeaders.get(requestId) ?? [];
+  sentHeaders.delete(requestId);
+  return headers;
+}
+
 async function getTabState(tabId: number | null): Promise<TabState> {
   let job = await getJob();
   if (job !== null && isActivePhase(job.phase) && !(await hasOffscreen())) {
@@ -61,27 +94,38 @@ async function getTabState(tabId: number | null): Promise<TabState> {
   };
 }
 
-/** Fetches a playlist's text for the popup, with one retry. */
-function fetchPlaylist(url: string): Promise<string> {
-  return withRetry(
-    (signal) => fetchText(url, signal, INSPECT_POLICY.timeoutMs),
-    INSPECT_POLICY,
-    new AbortController().signal,
+/**
+ * Fetches a playlist's text for the popup, with one retry, sending the
+ * page's request headers.
+ */
+function fetchPlaylist(url: string, headers: HttpHeader[]): Promise<string> {
+  return withPlaylistHeaders(url, headers, () =>
+    withRetry(
+      (signal) => fetchText(url, signal, INSPECT_POLICY.timeoutMs),
+      INSPECT_POLICY,
+      new AbortController().signal,
+    ),
   );
 }
 
-async function inspect(url: string): Promise<InspectResult> {
+async function inspect(
+  url: string,
+  headers: HttpHeader[],
+): Promise<InspectResult> {
   try {
-    const text = await fetchPlaylist(url);
+    const text = await fetchPlaylist(url, headers);
     return describePlaylist(text, url);
   } catch (e) {
     return { kind: "error", url, reason: errorMessage(e) };
   }
 }
 
-async function source(url: string): Promise<SourceResult> {
+async function source(
+  url: string,
+  headers: HttpHeader[],
+): Promise<SourceResult> {
   try {
-    const text = await fetchPlaylist(url);
+    const text = await fetchPlaylist(url, headers);
     return { ok: true, url, text };
   } catch (e) {
     return { ok: false, url, reason: errorMessage(e) };
@@ -93,14 +137,22 @@ async function start(input: StartSpec): Promise<StartResult> {
   if (job !== null && isActivePhase(job.phase)) {
     return { ok: false, reason: "a job is running" };
   }
+  const { headers, ...rest } = input;
+  const uriPrefix = normalizeUriPrefix(input.uriPrefix);
+  const problem = uriPrefix === null ? null : uriPrefixProblem(uriPrefix);
+  if (problem !== null) {
+    return { ok: false, reason: problem };
+  }
   const spec: JobSpec = {
-    ...input,
+    ...rest,
+    uriPrefix,
     filename: sanitizeFilename(input.filename),
     jobId: crypto.randomUUID(),
   };
   const { jobId, filename } = spec;
   await setJob({ phase: "starting", jobId, filename });
   try {
+    await setJobHeaders(headers);
     await ensureOffscreen();
     await sendToOffscreen({ target: "offscreen", type: "startJob", spec });
   } catch (e) {
@@ -147,9 +199,9 @@ function handlePopup(req: PopupRequest): Promise<unknown> {
     case "getTabState":
       return serial(() => getTabState(req.tabId));
     case "inspect":
-      return inspect(req.url);
+      return inspect(req.url, req.headers);
     case "source":
-      return source(req.url);
+      return source(req.url, req.headers);
     case "start":
       return serial(() => start(req.spec));
     case "cancel":
@@ -281,6 +333,28 @@ export default defineBackground(() => {
     enqueue(() => onDownloadChanged(delta));
   });
 
+  // A session rule outlives the service worker; a job rule must not
+  // outlive its job.
+  enqueue(async () => {
+    const job = await getJob();
+    await removeStaleRules(job !== null && isActivePhase(job.phase));
+  });
+
+  // The page's request headers, so the extension can send the same ones.
+  // extraHeaders: Origin, Referer and Cookie are hidden without it.
+  browser.webRequest.onSendHeaders.addListener(
+    (details) => {
+      if (details.tabId >= 0 && details.type !== "main_frame") {
+        rememberHeaders(
+          details.requestId,
+          replayableHeaders(details.requestHeaders),
+        );
+      }
+    },
+    { urls: ["<all_urls>"], types: ["xmlhttprequest", "media", "other"] },
+    ["requestHeaders", "extraHeaders"],
+  );
+
   // Detection (plan 3.2). The filter matches every host we have permission
   // for, which is all of them while host_permissions is <all_urls> (D3).
   browser.webRequest.onHeadersReceived.addListener(
@@ -293,8 +367,9 @@ export default defineBackground(() => {
         enqueue(() => clearDetected(tabId));
         return;
       }
+      const headers = takeHeaders(details.requestId);
       if (isPlaylistResponse(details)) {
-        enqueue(() => addDetected(tabId, details.url));
+        enqueue(() => addDetected(tabId, details.url, headers));
       }
     },
     {

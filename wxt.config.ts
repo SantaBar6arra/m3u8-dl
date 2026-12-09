@@ -18,11 +18,15 @@ export default defineConfig({
     name: "m3u8dl",
     description: "Detects HLS playlists and saves them as a single MP4.",
     minimum_chrome_version: "116",
+    // declarativeNetRequestWithHostAccess: replays the page's request headers
+    // (Origin, User-Agent, ...) on the extension's own requests; it only
+    // acts where host permissions allow and adds no install warning.
     // unlimitedStorage: segments and the MP4 are kept in OPFS while a job
     // runs (about twice the video); without it Chrome's per-origin quota
     // stops large videos well before the disk is full.
     permissions: [
       "webRequest",
+      "declarativeNetRequestWithHostAccess",
       "offscreen",
       "downloads",
       "storage",

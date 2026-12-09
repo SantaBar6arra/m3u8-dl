@@ -5,6 +5,7 @@
 
 import { browser } from "wxt/browser";
 import { isInteger, isRecord, isString } from "../lib/guards";
+import type { HttpHeader } from "../lib/headers";
 import {
   DEFAULT_CONCURRENCY,
   isActivePhase,
@@ -19,6 +20,7 @@ import {
   SETTINGS_KEY,
   type Settings,
 } from "../messages/popup";
+import { clearJobHeaders } from "./headers";
 
 const JOB = "job";
 const PENDING_DOWNLOAD = "pendingDownload";
@@ -82,6 +84,9 @@ export async function setJob(status: JobStatus | null): Promise<void> {
     await browser.storage.session.set({ [JOB]: status });
   }
   broadcast({ target: "popup", type: "job", status });
+  if (status === null || !isActivePhase(status.phase)) {
+    await clearJobHeaders();
+  }
   await browser.action.setBadgeText({ text: badgeText(status) });
   if (status?.phase === "failed") {
     await browser.action.setBadgeBackgroundColor({ color: "#b00020" });
@@ -119,12 +124,16 @@ export async function getDetected(tabId: number): Promise<DetectedPlaylist[]> {
   return Array.isArray(value) ? value.filter(isDetectedPlaylist) : [];
 }
 
-export async function addDetected(tabId: number, url: string): Promise<void> {
+/** Adds a playlist; one seen again keeps its place and gets the new headers. */
+export async function addDetected(
+  tabId: number,
+  url: string,
+  headers: HttpHeader[],
+): Promise<void> {
   const list = await getDetected(tabId);
-  if (list.some((d) => d.url === url)) {
-    return;
-  }
-  const next = [...list, { url, firstSeen: Date.now() }].slice(-MAX_DETECTED);
+  const next = list.some((d) => d.url === url)
+    ? list.map((d) => (d.url === url ? { ...d, headers } : d))
+    : [...list, { url, firstSeen: Date.now(), headers }].slice(-MAX_DETECTED);
   await browser.storage.session.set({ [tabKey(tabId)]: next });
   broadcast({ target: "popup", type: "detected", tabId, detected: next });
 }

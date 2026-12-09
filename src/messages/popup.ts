@@ -2,6 +2,7 @@
 // worker -> popup (pushed updates; the popup may be closed, so send errors
 // are ignored).
 
+import { isHttpHeader, type HttpHeader } from "../lib/headers";
 import {
   isArrayOf,
   isBoolean,
@@ -23,6 +24,8 @@ import {
 export interface DetectedPlaylist {
   url: string;
   firstSeen: number;
+  /** The page's request headers for it, replayed on the job's requests. */
+  headers: HttpHeader[];
 }
 
 /** storage.local key of Settings; the popup writes it, the SW reads it. */
@@ -76,15 +79,19 @@ export interface TabState {
   settings: Settings;
 }
 
-export type StartSpec = Omit<JobSpec, "jobId">;
+export type StartSpec = Omit<JobSpec, "jobId"> & {
+  /** Set on every request of the job (sw/headers.ts); may be empty. */
+  headers: HttpHeader[];
+};
 
 export type StartResult =
   { ok: true; jobId: JobId } | { ok: false; reason: string };
 
 export type PopupRequest =
   | { target: "sw"; type: "getTabState"; tabId: number | null }
-  | { target: "sw"; type: "inspect"; url: string }
-  | { target: "sw"; type: "source"; url: string }
+  /** `headers` are replayed on the playlist request; may be empty. */
+  | { target: "sw"; type: "inspect"; url: string; headers: HttpHeader[] }
+  | { target: "sw"; type: "source"; url: string; headers: HttpHeader[] }
   | { target: "sw"; type: "start"; spec: StartSpec }
   | { target: "sw"; type: "cancel"; jobId: JobId }
   /** Clears a finished job's result from the popup. */
@@ -100,7 +107,12 @@ export type PopupEvent =
   | { target: "popup"; type: "job"; status: JobStatus | null };
 
 export function isDetectedPlaylist(x: unknown): x is DetectedPlaylist {
-  return isRecord(x) && isString(x.url) && isNumber(x.firstSeen);
+  return (
+    isRecord(x) &&
+    isString(x.url) &&
+    isNumber(x.firstSeen) &&
+    isArrayOf(x.headers, isHttpHeader)
+  );
 }
 
 export function isSettings(x: unknown): x is Settings {
@@ -117,12 +129,14 @@ function isStartSpec(x: unknown): x is StartSpec {
     isRecord(x) &&
     isString(x.mediaPlaylistUrl) &&
     isNullOr(x.audioPlaylistUrl, isString) &&
+    isNullOr(x.uriPrefix, isString) &&
     isString(x.filename) &&
     isInteger(x.concurrency) &&
     x.concurrency >= MIN_CONCURRENCY &&
     x.concurrency <= MAX_CONCURRENCY &&
     isInteger(x.maxAttempts) &&
-    x.maxAttempts >= 1
+    x.maxAttempts >= 1 &&
+    isArrayOf(x.headers, isHttpHeader)
   );
 }
 
@@ -211,7 +225,7 @@ export function isPopupRequest(x: unknown): x is PopupRequest {
       return isNullOr(x.tabId, isInteger);
     case "inspect":
     case "source":
-      return isString(x.url);
+      return isString(x.url) && isArrayOf(x.headers, isHttpHeader);
     case "start":
       return isStartSpec(x.spec);
     case "cancel":

@@ -3,6 +3,7 @@
 // rebuilt from the service worker on every open.
 
 import { signal } from "@preact/signals";
+import type { HttpHeader } from "../lib/headers";
 import { DEFAULT_CONCURRENCY, type JobStatus } from "../messages/job";
 import type {
   DetectedPlaylist,
@@ -21,6 +22,10 @@ export interface Selection {
   audioIndex: number | null;
   media: InspectResult | null; // the media playlist to download
   filename: string;
+  /** Optional prefix for relative segment/#EXT-X-MAP URIs, as typed. */
+  uriPrefix: string;
+  /** The page's request headers for the playlist; empty if pasted. */
+  headers: HttpHeader[];
 }
 
 /** A playlist shown as text in the read-only viewer. */

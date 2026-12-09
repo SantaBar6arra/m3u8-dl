@@ -429,6 +429,56 @@ describe.skipIf(!canRun())("extension end to end (Chromium)", () => {
     await Promise.all([again.close(), other.close(), site.close()]);
   });
 
+  it("replays the page's request headers (Origin, User-Agent, custom) on the job's requests", async () => {
+    // The page comes from a second server (another origin, still loopback so
+    // Chrome's local network checks allow the fetch), so its fetch carries
+    // Origin; plus a custom header and a User-Agent the extension would not
+    // send by itself.
+    const pageServer = await startFixtureServer();
+    const playlist = `${server.base}/plain/index.m3u8`;
+    const pageUrl = `${pageServer.base}/replay.html?p=${encodeURIComponent(playlist)}`;
+    const site = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(site);
+    await cdp.send("Network.setUserAgentOverride", {
+      userAgent: "m3u8dl-test-UA",
+    });
+    await site.goto(pageUrl);
+    await site.locator("#out").getByText("#EXTM3U").waitFor();
+    const tabId = await tabIdOf(pageUrl);
+
+    const before = server.log.length;
+    const page = await popup(tabId);
+    await page
+      .getByRole("button", { name: /^Download .*plain\/index\.m3u8/ })
+      .click();
+    const note = page.locator("#replay-headers");
+    await note.waitFor();
+    expect(await note.textContent()).toMatch(/Origin/);
+    await page.locator("#start").click();
+    await page.getByText("Done. The file is in Downloads.").waitFor();
+
+    const ours = server.log.slice(before).filter((r) => r.method === "GET");
+    const segments = ours.filter((r) => r.path.includes("segment_"));
+    expect(segments).toHaveLength(8); // the popup's inspect and the job's own playlist fetch
+    expect(
+      ours.filter((r) => r.path === "/plain/index.m3u8").length,
+    ).toBeGreaterThanOrEqual(2);
+    for (const r of ours) {
+      expect(r.headers.origin).toBe(pageServer.base);
+      expect(r.headers["user-agent"]).toBe("m3u8dl-test-UA");
+      expect(r.headers["x-replay-test"]).toBe("yes");
+    }
+    // the job's rule ends with the job
+    const rules = await (
+      await sw()
+    ).evaluate(() => chrome.declarativeNetRequest.getSessionRules());
+    expect(rules).toEqual([]);
+
+    await dismiss(page);
+    await Promise.all([page.close(), site.close()]);
+    await pageServer.close();
+  });
+
   async function setConcurrency(page: Page, n: number): Promise<void> {
     // Settings are only editable on the detail view; open a playlist first.
     await page.fill("#paste-url", `${server.base}/plain/index.m3u8`);

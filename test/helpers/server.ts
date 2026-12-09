@@ -6,15 +6,25 @@
 //   /live/<dir>/...       playlists lose their #EXT-X-ENDLIST
 //   /norange/<dir>/...    Range headers are ignored (whole file, 200)
 // Otherwise a `Range: bytes=a-b` request gets a 206 with just those bytes.
+// Every response allows CORS (pages on other origins fetch playlists), and
+// every request's headers are logged in `log`. /replay.html?p=<url> is a
+// page that fetches <url> with an `X-Replay-Test: yes` header.
 
 import { readFile } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { FIXTURES } from "./media";
 
+export interface LoggedRequest {
+  method: string;
+  path: string;
+  headers: http.IncomingHttpHeaders;
+}
+
 export interface FixtureServer {
   base: string;
   requests: string[];
+  log: LoggedRequest[];
   close: () => Promise<void>;
 }
 
@@ -29,10 +39,35 @@ const TYPES: Record<string, string> = {
 
 export async function startFixtureServer(port = 0): Promise<FixtureServer> {
   const requests: string[] = [];
+  const log: LoggedRequest[] = [];
   const failedOnce = new Set<string>();
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     requests.push(url.pathname);
+    log.push({
+      method: req.method ?? "GET",
+      path: url.pathname,
+      headers: req.headers,
+    });
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    if (req.method === "OPTIONS") {
+      res.statusCode = 204;
+      res.setHeader("Access-Control-Allow-Headers", "*");
+      res.setHeader("Access-Control-Allow-Methods", "GET");
+      res.end();
+      return;
+    }
+    if (url.pathname === "/replay.html") {
+      // A page that fetches ?p= with a custom header, as a player might.
+      const p = JSON.stringify(url.searchParams.get("p") ?? "");
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.end(`<!doctype html><pre id="out"></pre><script>
+        fetch(${p}, { headers: { "X-Replay-Test": "yes" } })
+          .then((r) => r.text())
+          .then((t) => { document.getElementById("out").textContent = t; });
+      </script>`);
+      return;
+    }
     void (async () => {
       let rel = decodeURIComponent(url.pathname);
       let mode = "";
@@ -100,6 +135,7 @@ export async function startFixtureServer(port = 0): Promise<FixtureServer> {
   return {
     base: `http://127.0.0.1:${String(addr.port)}`,
     requests,
+    log,
     close: () =>
       new Promise((resolve) => {
         server.closeAllConnections();

@@ -12,6 +12,7 @@ import type {
   Segment,
   Variant,
 } from "./types";
+import { resolveMediaUri } from "./prefix";
 
 /** Parses `KEY=value,KEY="quoted, value"` into a map. Quotes are removed. */
 export function parseAttributeList(s: string): Map<string, string> {
@@ -185,7 +186,11 @@ function parseMaster(lines: string[], url: string): ParseResult {
   return { ok: true, playlist };
 }
 
-function parseMedia(lines: string[], url: string): ParseResult {
+function parseMedia(
+  lines: string[],
+  url: string,
+  uriPrefix: string | null,
+): ParseResult {
   const segments: Segment[] = [];
   let mediaSequence = 0;
   let key: KeyInfo = { method: "NONE" };
@@ -215,7 +220,8 @@ function parseMedia(lines: string[], url: string): ParseResult {
       } else if (line.startsWith("#EXT-X-MAP:")) {
         const a = parseAttributeList(line.slice("#EXT-X-MAP:".length));
         const uri = a.get("URI");
-        const mapUrl = uri === undefined ? null : resolve(uri, url);
+        const mapUrl =
+          uri === undefined ? null : resolveMediaUri(uri, url, uriPrefix);
         if (mapUrl === null) {
           return { ok: false, error: `invalid #EXT-X-MAP: ${line}` };
         }
@@ -234,7 +240,7 @@ function parseMedia(lines: string[], url: string): ParseResult {
       }
       continue;
     }
-    const segUrl = resolve(line, url);
+    const segUrl = resolveMediaUri(line, url, uriPrefix);
     if (segUrl === null) {
       return { ok: false, error: `invalid segment URI: ${line}` };
     }
@@ -274,7 +280,16 @@ function parseMedia(lines: string[], url: string): ParseResult {
   return { ok: true, playlist };
 }
 
-export function parsePlaylist(text: string, playlistUrl: string): ParseResult {
+/**
+ * `uriPrefix`, if given, is prepended to relative segment and #EXT-X-MAP URIs
+ * of a media playlist instead of resolving them against `playlistUrl` (see
+ * prefix.ts). Keys and master playlist entries still use `playlistUrl`.
+ */
+export function parsePlaylist(
+  text: string,
+  playlistUrl: string,
+  uriPrefix: string | null = null,
+): ParseResult {
   if (!URL.canParse(playlistUrl)) {
     return { ok: false, error: `invalid playlist URL: ${playlistUrl}` };
   }
@@ -288,5 +303,5 @@ export function parsePlaylist(text: string, playlistUrl: string): ParseResult {
   const body = lines.slice(1);
   return body.some((l) => l.startsWith("#EXT-X-STREAM-INF:"))
     ? parseMaster(body, playlistUrl)
-    : parseMedia(body, playlistUrl);
+    : parseMedia(body, playlistUrl, uriPrefix);
 }

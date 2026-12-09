@@ -4,6 +4,8 @@
 import { browser } from "wxt/browser";
 import { defaultFilename } from "../lib/filename";
 import { errorMessage } from "../lib/guards";
+import type { HttpHeader } from "../lib/headers";
+import { normalizeUriPrefix, uriPrefixProblem } from "../lib/hls/prefix";
 import {
   DEFAULT_MAX_ATTEMPTS,
   MAX_CONCURRENCY,
@@ -39,13 +41,25 @@ export function fail(e: unknown): void {
   error.value = errorMessage(e);
 }
 
-async function inspect(url: string): Promise<InspectResult> {
-  return request({ target: "sw", type: "inspect", url }, isInspectResult);
+async function inspect(
+  url: string,
+  headers: HttpHeader[],
+): Promise<InspectResult> {
+  return request(
+    { target: "sw", type: "inspect", url, headers },
+    isInspectResult,
+  );
+}
+
+/** The page's headers for a detected playlist; none for a pasted URL. */
+function headersFor(url: string): HttpHeader[] {
+  return detected.value.find((d) => d.url === url)?.headers ?? [];
 }
 
 /** Opens a playlist; a master playlist preselects its default variant. */
 export async function selectPlaylist(url: string): Promise<void> {
   const token = newToken();
+  const headers = headersFor(url);
   selection.value = {
     token,
     url,
@@ -54,10 +68,12 @@ export async function selectPlaylist(url: string): Promise<void> {
     audioIndex: null,
     media: null,
     filename: defaultFilename(url, tabTitle.value),
+    uriPrefix: "",
+    headers,
   };
   source.value = null;
   error.value = null;
-  const info = await inspect(url);
+  const info = await inspect(url, headers);
   if (info.kind === "master") {
     if (!patchSelection(token, { info })) {
       return;
@@ -88,7 +104,8 @@ export async function chooseVariant(
     media: null,
     filename: defaultFilename(variant.url, tabTitle.value),
   });
-  const media = await inspect(variant.url);
+  // A variant is fetched like its master, with the master's headers.
+  const media = await inspect(variant.url, sel.headers);
   if (selection.value?.variantIndex === index) {
     patchSelection(token, { media });
   }
@@ -105,7 +122,7 @@ export async function viewSource(url: string): Promise<void> {
   source.value = loading;
   error.value = null;
   const res = await request(
-    { target: "sw", type: "source", url },
+    { target: "sw", type: "source", url, headers: headersFor(url) },
     isSourceResult,
   );
   if (source.value !== loading) {
@@ -134,6 +151,12 @@ export async function startJob(sel: Selection): Promise<void> {
   if (sel.media?.kind !== "media") {
     return;
   }
+  const uriPrefix = normalizeUriPrefix(sel.uriPrefix);
+  const problem = uriPrefix === null ? null : uriPrefixProblem(uriPrefix);
+  if (problem !== null) {
+    error.value = problem;
+    return;
+  }
   const result = await request(
     {
       target: "sw",
@@ -141,9 +164,11 @@ export async function startJob(sel: Selection): Promise<void> {
       spec: {
         mediaPlaylistUrl: sel.media.url,
         audioPlaylistUrl: audioUrl(sel),
+        uriPrefix,
         filename: sel.filename,
         concurrency: settings.value.concurrency,
         maxAttempts: DEFAULT_MAX_ATTEMPTS,
+        headers: sel.headers,
       },
     },
     isStartResult,
