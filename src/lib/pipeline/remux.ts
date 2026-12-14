@@ -4,8 +4,10 @@
 // this through ffmpeg.wasm; the Node tests run it through the system ffmpeg.
 //
 // Beyond urls.fsx: fMP4/CMAF init sections (#EXT-X-MAP) are downloaded and
-// renamed too, byte ranges are fetched into their own files, and a separate
-// audio rendition becomes a second playlist copy and a second ffmpeg input.
+// renamed too, byte ranges are fetched into their own files, a separate
+// audio rendition becomes a second playlist copy and a second ffmpeg input,
+// and chosen WebVTT subtitle files become further inputs, converted to MP4's
+// text track format (mov_text). Without them, the call is urls.fsx's.
 
 import { ivFor } from "../crypto/aes128";
 import type { Aes128Key, ByteRange, MediaPlaylist } from "../hls/types";
@@ -39,19 +41,52 @@ export const FFMPEG_ARGS: readonly string[] = [
   OUTPUT_FILE,
 ];
 
+/** A subtitle file given to ffmpeg as an input of its own. */
+export interface SubtitleInput {
+  /** Local file name, as the download stored it. */
+  name: string;
+  /** Shown by players as the track's name. */
+  title: string;
+}
+
 /**
- * FFMPEG_ARGS, or with a separate audio playlist: the same call with the
- * audio copy as a second input and the audio taken from it.
+ * FFMPEG_ARGS, unchanged when there is neither separate audio nor subtitles.
+ * With a separate audio playlist: the audio copy is a second input and the
+ * audio is taken from it. With subtitles: each file is one more input whose
+ * first subtitle stream is mapped, converted to mov_text (the only text
+ * format the MP4 muxer takes; video and audio are still copied) and named
+ * with its title (MP4 keeps it as the handler name, which players show;
+ * it drops a `title` tag). Cue times are kept as the file has them.
  */
-export function ffmpegArgs(separateAudio: boolean): readonly string[] {
-  if (!separateAudio) {
+export function ffmpegArgs(
+  separateAudio: boolean,
+  subtitles: readonly SubtitleInput[] = [],
+): readonly string[] {
+  if (!separateAudio && subtitles.length === 0) {
     return FFMPEG_ARGS;
   }
+  const firstSubtitleInput = separateAudio ? 2 : 1;
   const args: string[] = [];
   for (const a of FFMPEG_ARGS) {
-    args.push(a === "0:a:0" ? "1:a:0" : a);
+    if (a === OUTPUT_FILE) {
+      subtitles.forEach((s, k) => {
+        args.push(`-metadata:s:s:${String(k)}`, `handler_name=${s.title}`);
+      });
+    }
+    args.push(separateAudio && a === "0:a:0" ? "1:a:0" : a);
     if (a === LOCAL_PLAYLIST) {
-      args.push("-i", AUDIO_PLAYLIST);
+      if (separateAudio) {
+        args.push("-i", AUDIO_PLAYLIST);
+      }
+      for (const s of subtitles) {
+        args.push("-i", s.name);
+      }
+    } else if (a === "0:a:0") {
+      subtitles.forEach((_, k) => {
+        args.push("-map", `${String(firstSubtitleInput + k)}:s:0`);
+      });
+    } else if (a === "copy" && subtitles.length > 0) {
+      args.push("-c:s", "mov_text");
     }
   }
   return args;
@@ -77,7 +112,7 @@ export function rootArgs(
 }
 
 /** What a downloaded file must look like (see sniff.ts). */
-export type Container = "ts" | "mp4" | "audio";
+export type Container = "ts" | "mp4" | "audio" | "vtt";
 
 /** One file the job downloads and hands to the remuxer. */
 export interface Download {
@@ -91,10 +126,11 @@ export interface Download {
   /** Set when `key` is. */
   iv: Uint8Array<ArrayBuffer> | null;
   container: Container;
-  track: Track;
+  track: Track | "subtitles";
   kind: "init" | "segment";
 }
 
+/** A media playlist's track. */
 export type Track = "video" | "audio";
 
 export interface TrackPlan {
@@ -208,6 +244,48 @@ export function planTrack(
     );
   }
   return { downloads, playlist: out.join("\n") };
+}
+
+/** The track name for a subtitle URL: its file name without `.vtt`. */
+export function subtitleTitle(url: string, k: number): string {
+  let name = "";
+  try {
+    name = new URL(url).pathname.split("/").at(-1) ?? "";
+    name = decodeURIComponent(name);
+  } catch {
+    // keep what there is
+  }
+  name = name.replace(/\.vtt$/i, "").trim();
+  return name === "" ? `Subtitles ${String(k + 1)}` : name;
+}
+
+/**
+ * The downloads and ffmpeg inputs for subtitle files, in the given order:
+ * `subtitles_<k>.vtt` (1-based), each fetched whole and checked to be WebVTT.
+ */
+export function planSubtitles(urls: readonly string[]): {
+  downloads: Download[];
+  inputs: SubtitleInput[];
+} {
+  const downloads: Download[] = [];
+  const inputs: SubtitleInput[] = [];
+  urls.forEach((url, k) => {
+    const n = String(k + 1);
+    const name = `subtitles_${n}.vtt`;
+    downloads.push({
+      name,
+      label: `subtitles ${n}`,
+      url,
+      range: null,
+      key: null,
+      iv: null,
+      container: "vtt",
+      track: "subtitles",
+      kind: "segment",
+    });
+    inputs.push({ name, title: subtitleTitle(url, k) });
+  });
+  return { downloads, inputs };
 }
 
 /** A text file for the remuxer, e.g. a playlist copy. */

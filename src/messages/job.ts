@@ -23,6 +23,11 @@ export interface JobSpec {
    * normally. Validated by the service worker (hls/prefix.ts).
    */
   uriPrefix: string | null;
+  /**
+   * WebVTT files to add as subtitle tracks, in this order. Absolute http(s)
+   * URLs, fetched as they are (no prefix). Empty: urls.fsx's ffmpeg call.
+   */
+  subtitleUrls: string[];
   /** Already sanitized, ends in .mp4. */
   filename: string;
   concurrency: number;
@@ -78,6 +83,7 @@ export function isJobSpec(x: unknown): x is JobSpec {
     isString(x.mediaPlaylistUrl) &&
     isNullOr(x.audioPlaylistUrl, isString) &&
     isNullOr(x.uriPrefix, isString) &&
+    isArrayOf(x.subtitleUrls, isString) &&
     isString(x.filename) &&
     isInteger(x.concurrency) &&
     x.concurrency >= MIN_CONCURRENCY &&

@@ -33,7 +33,10 @@ through Chrome's downloads.
 
 What it handles: master playlists (you pick a variant, and an audio track
 when the stream has separate audio), relative segment URLs, MPEG-TS and fMP4
-segments, byte ranges, discontinuities and AES-128 encryption. It refuses
+segments, byte ranges, discontinuities and AES-128 encryption. WebVTT
+(`.vtt`) files the page loaded are listed as optional subtitles on the
+download form; ticked ones become subtitle tracks in the `.mp4` (shown by
+VLC, mpv or QuickTime; Chrome's own player ignores them). It refuses
 live playlists (no `#EXT-X-ENDLIST`), SAMPLE-AES and DRM. If any segment
 still fails after retries, no file is produced.
 

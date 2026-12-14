@@ -15,6 +15,7 @@ import {
 import {
   isDetectedPlaylist,
   isSettings,
+  type DetectedKind,
   type DetectedPlaylist,
   type PopupEvent,
   SETTINGS_KEY,
@@ -25,7 +26,9 @@ import { clearJobHeaders } from "./headers";
 const JOB = "job";
 const PENDING_DOWNLOAD = "pendingDownload";
 const MAX_DETECTED = 50;
-const tabKey = (tabId: number): string => `tab:${String(tabId)}`;
+/** Playlists keep the original key; subtitle files get their own. */
+const tabKey = (tabId: number, kind: DetectedKind = "playlists"): string =>
+  kind === "playlists" ? `tab:${String(tabId)}` : `subs:${String(tabId)}`;
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -119,31 +122,53 @@ export async function setPendingDownload(
   }
 }
 
-export async function getDetected(tabId: number): Promise<DetectedPlaylist[]> {
-  const value = await read("session", tabKey(tabId));
+export async function getDetected(
+  tabId: number,
+  kind: DetectedKind = "playlists",
+): Promise<DetectedPlaylist[]> {
+  const value = await read("session", tabKey(tabId, kind));
   return Array.isArray(value) ? value.filter(isDetectedPlaylist) : [];
 }
 
-/** Adds a playlist; one seen again keeps its place and gets the new headers. */
+function broadcastDetected(
+  tabId: number,
+  kind: DetectedKind,
+  list: DetectedPlaylist[],
+): void {
+  broadcast(
+    kind === "playlists"
+      ? { target: "popup", type: "detected", tabId, detected: list }
+      : { target: "popup", type: "subtitles", tabId, subtitles: list },
+  );
+}
+
+/**
+ * Adds a playlist or subtitle file; one seen again keeps its place and gets
+ * the new headers.
+ */
 export async function addDetected(
   tabId: number,
   url: string,
   headers: HttpHeader[],
+  kind: DetectedKind = "playlists",
 ): Promise<void> {
-  const list = await getDetected(tabId);
+  const list = await getDetected(tabId, kind);
   const next = list.some((d) => d.url === url)
     ? list.map((d) => (d.url === url ? { ...d, headers } : d))
     : [...list, { url, firstSeen: Date.now(), headers }].slice(-MAX_DETECTED);
-  await browser.storage.session.set({ [tabKey(tabId)]: next });
-  broadcast({ target: "popup", type: "detected", tabId, detected: next });
+  await browser.storage.session.set({ [tabKey(tabId, kind)]: next });
+  broadcastDetected(tabId, kind, next);
 }
 
+/** Forgets a tab's playlists and subtitle files. */
 export async function clearDetected(tabId: number): Promise<void> {
-  const key = tabKey(tabId);
-  const items = await browser.storage.session.get(key);
-  if (key in items) {
-    await browser.storage.session.remove(key);
-    broadcast({ target: "popup", type: "detected", tabId, detected: [] });
+  for (const kind of ["playlists", "subtitles"] as const) {
+    const key = tabKey(tabId, kind);
+    const items = await browser.storage.session.get(key);
+    if (key in items) {
+      await browser.storage.session.remove(key);
+      broadcastDetected(tabId, kind, []);
+    }
   }
 }
 

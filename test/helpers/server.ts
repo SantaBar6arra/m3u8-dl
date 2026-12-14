@@ -35,6 +35,7 @@ const TYPES: Record<string, string> = {
   ".mp4": "video/mp4",
   ".html": "text/html; charset=utf-8",
   ".bin": "application/octet-stream",
+  ".vtt": "text/vtt; charset=utf-8",
 };
 
 export async function startFixtureServer(port = 0): Promise<FixtureServer> {

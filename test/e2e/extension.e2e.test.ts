@@ -26,6 +26,8 @@ import {
   hasFfmpeg,
   probe,
   ROOT,
+  subtitleText,
+  subtitleTitles,
   videoFrameHashes,
 } from "../helpers/media";
 import { startFixtureServer, type FixtureServer } from "../helpers/server";
@@ -477,6 +479,54 @@ describe.skipIf(!canRun())("extension end to end (Chromium)", () => {
     await dismiss(page);
     await Promise.all([page.close(), site.close()]);
     await pageServer.close();
+  });
+
+  it("offers the tab's WebVTT files as optional subtitle tracks and muxes in the ticked one", async () => {
+    const pageUrl = `${server.base}/index.html?p=plain/index.m3u8&s=subs/en.vtt&s=subs/de.vtt`;
+    const site = await ctx.newPage();
+    await site.goto(pageUrl);
+    await site.locator("#subs").getByText("Hallo").waitFor();
+    const tabId = await tabIdOf(pageUrl);
+
+    const page = await popup(tabId);
+    // subtitle files are not listed as playlists
+    await page
+      .getByRole("button", { name: /^Download .*plain\/index\.m3u8/ })
+      .click();
+    const list = page.locator("#subtitles li");
+    await list.first().waitFor();
+    expect(await list.count()).toBe(2);
+    expect(await page.locator("input.subtitle-pick:checked").count()).toBe(0);
+
+    // the eye button shows the file read-only, without a download button,
+    // and Back returns to the opened playlist
+    await page.getByRole("button", { name: /^View .*en\.vtt/ }).click();
+    const source = page.locator("#source");
+    await source.waitFor();
+    expect(await source.inputValue()).toMatch(/^WEBVTT\n/);
+    expect(await page.getByRole("button", { name: /^Download / }).count()).toBe(
+      0,
+    );
+    await page.getByRole("button", { name: "< Back" }).click();
+    await page.locator("#start").waitFor();
+
+    const before = (await downloads()).length;
+    await page.getByRole("checkbox", { name: /en\.vtt/ }).check();
+    await page.locator("#start").click();
+    const file = await finished(page, before);
+    expect(probe(file).streams.map((s) => s.codecName)).toEqual([
+      "h264",
+      "aac",
+      "mov_text",
+    ]);
+    expect(subtitleTitles(file)).toEqual(["en"]);
+    // ffmpeg.wasm keeps the cue times too (the first cue is not moved to 0)
+    expect(subtitleText(file, 0)).toContain(
+      "00:05.000 --> 00:07.000\nHello from the first cue",
+    );
+    expect(decodeErrors(file)).toBe("");
+    await dismiss(page);
+    await Promise.all([page.close(), site.close()]);
   });
 
   async function setConcurrency(page: Page, n: number): Promise<void> {

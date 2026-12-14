@@ -1,4 +1,5 @@
-// Decides whether a webRequest response is an HLS playlist (plan 3.2).
+// Decides whether a webRequest response is an HLS playlist (plan 3.2) or a
+// WebVTT subtitle file (offered as an optional extra track of a job).
 
 export interface ResponseInfo {
   url: string;
@@ -11,7 +12,10 @@ const PLAYLIST_TYPES = [
   "application/x-mpegurl",
 ];
 
-export function isPlaylistResponse(r: ResponseInfo): boolean {
+const SUBTITLE_TYPES = ["text/vtt"];
+
+/** Matches a 200 response by path extension or Content-Type. */
+function matches(r: ResponseInfo, extension: string, types: string[]): boolean {
   if (r.statusCode !== 200) {
     return false;
   }
@@ -21,7 +25,7 @@ export function isPlaylistResponse(r: ResponseInfo): boolean {
   } catch {
     return false;
   }
-  if (path.toLowerCase().endsWith(".m3u8")) {
+  if (path.toLowerCase().endsWith(extension)) {
     return true;
   }
   const type = r.responseHeaders
@@ -29,5 +33,13 @@ export function isPlaylistResponse(r: ResponseInfo): boolean {
     ?.value?.split(";")[0]
     ?.trim()
     .toLowerCase();
-  return type !== undefined && PLAYLIST_TYPES.includes(type);
+  return type !== undefined && types.includes(type);
+}
+
+export function isPlaylistResponse(r: ResponseInfo): boolean {
+  return matches(r, ".m3u8", PLAYLIST_TYPES);
+}
+
+export function isSubtitleResponse(r: ResponseInfo): boolean {
+  return matches(r, ".vtt", SUBTITLE_TYPES);
 }

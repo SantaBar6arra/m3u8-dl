@@ -1,7 +1,8 @@
 // One download job: playlist(s) -> parallel fetch (+ AES-128) -> every file
 // stored with the remuxer -> the urls.fsx ffmpeg call -> one MP4 Blob. All
 // files or no output. A separate audio rendition, when chosen, is a second
-// playlist whose files join the same download list. Dependencies are injected so a Node test can run it
+// playlist whose files join the same download list, and so do the chosen
+// subtitle files (a failed one fails the job too). Dependencies are injected so a Node test can run it
 // with real HTTP and the system ffmpeg.
 
 import type { JobSpec, SegmentFailure } from "../../messages/job";
@@ -22,6 +23,7 @@ import {
   AUDIO_PLAYLIST,
   ffmpegArgs,
   LOCAL_PLAYLIST,
+  planSubtitles,
   planTrack,
   type Download,
   type Remuxer,
@@ -107,7 +109,12 @@ export class JobController {
       const audioUrl = this.spec.audioPlaylistUrl;
       const audio =
         audioUrl === null ? null : await this.loadTrack(audioUrl, "audio");
-      const downloads = [...video.downloads, ...(audio?.downloads ?? [])];
+      const subtitles = planSubtitles(this.spec.subtitleUrls);
+      const downloads = [
+        ...video.downloads,
+        ...(audio?.downloads ?? []),
+        ...subtitles.downloads,
+      ];
       const playlists: TextFile[] = [
         { name: LOCAL_PLAYLIST, text: video.playlist },
       ];
@@ -119,7 +126,7 @@ export class JobController {
       const blob = await this.transfer(
         downloads,
         playlists,
-        ffmpegArgs(audio !== null),
+        ffmpegArgs(audio !== null, subtitles.inputs),
         remuxer,
         progress,
       );
@@ -195,7 +202,12 @@ export class JobController {
       data = await decryptSegment(data, cryptoKey, d.iv);
     }
     if (!looksLike(d.container, data)) {
-      const what = { ts: "MPEG-TS", mp4: "MP4", audio: "audio" }[d.container];
+      const what = {
+        ts: "MPEG-TS",
+        mp4: "MP4",
+        audio: "audio",
+        vtt: "WebVTT",
+      }[d.container];
       throw new BadDataError(
         `not ${what} data (${String(data.byteLength)} bytes)`,
       );
@@ -265,8 +277,10 @@ export class JobController {
         bytes += size;
         sizes[index] = size;
         progress({ done, total, bytes });
+        const d = downloads[index];
         if (
-          downloads[index]?.kind === "segment" &&
+          d?.kind === "segment" &&
+          d.track !== "subtitles" &&
           ++samples === SPACE_CHECK_SAMPLES
         ) {
           await checkSpace();

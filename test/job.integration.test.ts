@@ -22,6 +22,8 @@ import {
   FIXTURES,
   hasFfmpeg,
   probe,
+  subtitleText,
+  subtitleTitles,
   videoFrameHashes,
   audioFrameHashes,
 } from "./helpers/media";
@@ -34,6 +36,7 @@ function spec(url: string, p: Partial<JobSpec> = {}): JobSpec {
     mediaPlaylistUrl: url,
     audioPlaylistUrl: null,
     uriPrefix: null,
+    subtitleUrls: [],
     filename: "out.mp4",
     concurrency: 6,
     maxAttempts: 3,
@@ -112,6 +115,43 @@ describe.skipIf(!hasFfmpeg())("JobController end to end (Node)", () => {
     expect(decodeErrors(file)).toBe("");
     expect(seen.at(0)).toEqual({ done: 0, total: 8, bytes: 0 });
     expect(seen.at(-1)?.done).toBe(8);
+  });
+
+  it("adds chosen WebVTT files as subtitle tracks, keeping their cue times", async () => {
+    const out = await controller(
+      spec(`${server.base}/plain/index.m3u8`, {
+        subtitleUrls: [
+          `${server.base}/subs/en.vtt`,
+          `${server.base}/subs/de.vtt`,
+        ],
+      }),
+    ).run(() => undefined);
+    const file = path.join(dir, "plain-subs.mp4");
+    writeFileSync(file, await bytesOf(out));
+    expect(probe(file).streams.map((s) => s.codecName)).toEqual([
+      "h264",
+      "aac",
+      "mov_text",
+      "mov_text",
+    ]);
+    expect(subtitleTitles(file)).toEqual(["en", "de"]);
+    const en = subtitleText(file, 0);
+    expect(en).toContain("00:05.000 --> 00:07.000\nHello from the first cue");
+    expect(en).toContain("00:12.500 --> 00:15.000\nAnd a second one");
+    expect(subtitleText(file, 1)).toContain("Hallo vom ersten Untertitel");
+    expect(decodeErrors(file)).toBe("");
+  });
+
+  it("fails without output when a subtitle file is not WebVTT", async () => {
+    const out = await controller(
+      spec(`${server.base}/plain/index.m3u8`, {
+        subtitleUrls: [`${server.base}/plain/index.m3u8`],
+      }),
+    ).run(() => undefined);
+    expect(out).toMatchObject({
+      kind: "failed",
+      failures: [{ label: "subtitles 1", error: /not WebVTT data/ }],
+    });
   });
 
   it("fetches relative segments through the URL prefix when one is given", async () => {

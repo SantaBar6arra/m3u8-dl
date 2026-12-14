@@ -5,8 +5,10 @@ import {
   FFMPEG_ARGS,
   ffmpegArgs,
   OUTPUT_FILE,
+  planSubtitles,
   planTrack,
   rootArgs,
+  subtitleTitle,
 } from "./remux";
 
 function media(text: string): MediaPlaylist {
@@ -27,8 +29,36 @@ describe("FFMPEG_ARGS", () => {
     );
   });
 
-  it("is used unchanged without separate audio", () => {
+  it("is used unchanged without separate audio or subtitles", () => {
     expect(ffmpegArgs(false)).toBe(FFMPEG_ARGS);
+    expect(ffmpegArgs(false, [])).toBe(FFMPEG_ARGS);
+  });
+
+  it("adds subtitle files as inputs, converted to mov_text and named", () => {
+    const subs = [
+      { name: "subtitles_1.vtt", title: "en" },
+      { name: "subtitles_2.vtt", title: "de" },
+    ];
+    expect(ffmpegArgs(false, subs).join(" ")).toBe(
+      "-hide_banner -loglevel warning -stats -y " +
+        "-protocol_whitelist file,crypto,data -i index-local.m3u8 " +
+        "-i subtitles_1.vtt -i subtitles_2.vtt " +
+        "-map 0:v:0 -map 0:a:0 -map 1:s:0 -map 2:s:0 " +
+        "-c copy -c:s mov_text -bsf:a aac_adtstoasc -movflags +faststart " +
+        "-metadata:s:s:0 handler_name=en -metadata:s:s:1 handler_name=de output.mp4",
+    );
+  });
+
+  it("numbers subtitle inputs after a separate audio input", () => {
+    const subs = [{ name: "subtitles_1.vtt", title: "en" }];
+    expect(ffmpegArgs(true, subs).join(" ")).toBe(
+      "-hide_banner -loglevel warning -stats -y " +
+        "-protocol_whitelist file,crypto,data -i index-local.m3u8 " +
+        "-i audio-local.m3u8 -i subtitles_1.vtt " +
+        "-map 0:v:0 -map 1:a:0 -map 2:s:0 " +
+        "-c copy -c:s mov_text -bsf:a aac_adtstoasc -movflags +faststart " +
+        "-metadata:s:s:0 handler_name=en output.mp4",
+    );
   });
 
   it("adds the audio copy as a second input and maps audio from it", () => {
@@ -51,6 +81,33 @@ describe("rootArgs", () => {
         "-i /in/audio-local.m3u8 -map 0:v:0 -map 1:a:0 -c copy " +
         "-bsf:a aac_adtstoasc -movflags +faststart /out/output.mp4",
     );
+    const subs = [{ name: "subtitles_1.vtt", title: "en" }];
+    expect(
+      rootArgs(ffmpegArgs(false, subs), OUTPUT_FILE, "/in", "/out"),
+    ).toEqual(
+      expect.arrayContaining(["/in/subtitles_1.vtt", "/out/output.mp4"]),
+    );
+  });
+});
+
+describe("planSubtitles", () => {
+  it("names the files in order and titles them after the URL", () => {
+    const { downloads, inputs } = planSubtitles([
+      "https://cdn.example/subs/English%20(CC).vtt?sig=1",
+      "https://cdn.example/api/subtitles",
+    ]);
+    expect(downloads.map((d) => [d.name, d.container, d.label])).toEqual([
+      ["subtitles_1.vtt", "vtt", "subtitles 1"],
+      ["subtitles_2.vtt", "vtt", "subtitles 2"],
+    ]);
+    expect(inputs).toEqual([
+      { name: "subtitles_1.vtt", title: "English (CC)" },
+      { name: "subtitles_2.vtt", title: "subtitles" },
+    ]);
+  });
+
+  it("falls back to a numbered title", () => {
+    expect(subtitleTitle("https://cdn.example/", 2)).toBe("Subtitles 3");
   });
 });
 

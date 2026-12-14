@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPlaylistResponse } from "./detect";
+import { isPlaylistResponse, isSubtitleResponse } from "./detect";
 import { describePlaylist } from "./hls/inspect";
 
 describe("isPlaylistResponse", () => {
@@ -43,6 +43,29 @@ describe("isPlaylistResponse", () => {
     ).toBe(false);
     expect(
       isPlaylistResponse({ url: "https://a/index.m3u8", statusCode: 304 }),
+    ).toBe(false);
+  });
+});
+
+describe("isSubtitleResponse", () => {
+  it("matches .vtt paths and the WebVTT content type", () => {
+    expect(
+      isSubtitleResponse({ url: "https://a/subs/en.VTT?x=1", statusCode: 200 }),
+    ).toBe(true);
+    expect(
+      isSubtitleResponse({
+        url: "https://a/api/subs?id=1",
+        statusCode: 200,
+        responseHeaders: [
+          { name: "Content-Type", value: "text/vtt; charset=utf-8" },
+        ],
+      }),
+    ).toBe(true);
+    expect(
+      isSubtitleResponse({ url: "https://a/index.m3u8", statusCode: 200 }),
+    ).toBe(false);
+    expect(
+      isSubtitleResponse({ url: "https://a/en.vtt", statusCode: 404 }),
     ).toBe(false);
   });
 });

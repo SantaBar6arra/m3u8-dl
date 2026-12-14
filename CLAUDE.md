@@ -158,11 +158,25 @@ bracket style, as Fantomas applies it).
   `#EXT-X-BYTERANGE` (each range is its own file) and rewrites `#EXT-X-MAP`.
   Discontinuities pass through to ffmpeg. Any codec is accepted.
 - **Separate audio renditions** (`#EXT-X-MEDIA TYPE=AUDIO` with a URI, common
-  with CMAF) are the one deviation from the `urls.fsx` call, approved by the
+  with CMAF) are the first deviation from the `urls.fsx` call, approved by the
   user as an option: the popup shows an audio picker (default `DEFAULT=YES`,
   else the first) only when the chosen variant has them, and `ffmpegArgs(true)`
   adds `-i audio-local.m3u8` and maps `1:a:0` instead of `0:a:0`. Without
   separate audio, `FFMPEG_ARGS` is used unchanged.
+- **Subtitles** (WebVTT), the second approved deviation: the SW also detects
+  `.vtt` responses (`isSubtitleResponse`, path or `text/vtt`) per tab, kept
+  apart from playlists (`subs:<tabId>`). The job form lists them only when
+  some were seen (`SubtitlePicker`: rows like the playlist list, a checkbox
+  and a view button, no download button; none ticked by default).
+  `JobSpec.subtitleUrls` are fetched whole as `subtitles_<k>.vtt` (sniffed
+  for `WEBVTT`; a failure fails the job), and `ffmpegArgs(audio, subs)` adds
+  each as an input, maps `N:s:0`, adds `-c:s mov_text` (MP4's text format;
+  video/audio still copied) and names the track with `handler_name` (MP4
+  drops `title`). Cue times are kept as in the file; both the system ffmpeg
+  and ffmpeg.wasm keep a first cue at 5 s at 5 s (tested). With no subtitles
+  ticked, the call is unchanged. Chrome's player does not show MP4 text
+  tracks; VLC, mpv and QuickTime do. Subtitle renditions inside HLS
+  (`TYPE=SUBTITLES`) are not handled.
 - **URL prefix** (`src/lib/hls/prefix.ts`): an optional field in the job
   form. When set, relative segment and `#EXT-X-MAP` URIs of both playlists
   become `prefix + uri` (plain text join) instead of resolving against the

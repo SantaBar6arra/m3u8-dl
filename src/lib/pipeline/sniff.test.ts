@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { looksLikeMp4, looksLikeMpegTs, looksLikePackedAudio } from "./sniff";
+import {
+  looksLikeMp4,
+  looksLikeMpegTs,
+  looksLikePackedAudio,
+  looksLikeWebVtt,
+} from "./sniff";
 
 function packets(n: number): Uint8Array {
   const b = new Uint8Array(188 * n);
@@ -61,5 +66,26 @@ describe("looksLikePackedAudio", () => {
     expect(looksLikePackedAudio(new TextEncoder().encode("<html>"))).toBe(
       false,
     );
+  });
+});
+
+describe("looksLikeWebVtt", () => {
+  const bytes = (t: string): Uint8Array => new TextEncoder().encode(t);
+
+  it("accepts the WEBVTT signature, with or without a BOM or a header text", () => {
+    expect(
+      looksLikeWebVtt(bytes("WEBVTT\n\n00:01.000 --> 00:02.000\nhi")),
+    ).toBe(true);
+    expect(looksLikeWebVtt(bytes("\uFEFFWEBVTT - English\r\n"))).toBe(true);
+    expect(looksLikeWebVtt(bytes("WEBVTT"))).toBe(true);
+  });
+
+  it("refuses other text", () => {
+    expect(looksLikeWebVtt(bytes("<!doctype html>"))).toBe(false);
+    expect(looksLikeWebVtt(bytes("WEBVTTX\n"))).toBe(false);
+    expect(looksLikeWebVtt(bytes("1\n00:00:01,000 --> 00:00:02,000\n"))).toBe(
+      false,
+    );
+    expect(looksLikeWebVtt(new Uint8Array())).toBe(false);
   });
 });

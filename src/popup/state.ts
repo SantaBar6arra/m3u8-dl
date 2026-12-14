@@ -7,6 +7,7 @@ import type { HttpHeader } from "../lib/headers";
 import { DEFAULT_CONCURRENCY, type JobStatus } from "../messages/job";
 import type {
   DetectedPlaylist,
+  DetectedSubtitle,
   InspectResult,
   Settings,
 } from "../messages/popup";
@@ -24,12 +25,15 @@ export interface Selection {
   filename: string;
   /** Optional prefix for relative segment/#EXT-X-MAP URIs, as typed. */
   uriPrefix: string;
+  /** Detected subtitle files ticked to be added; none by default. */
+  subtitleUrls: string[];
   /** The page's request headers for the playlist; empty if pasted. */
   headers: HttpHeader[];
 }
 
-/** A playlist shown as text in the read-only viewer. */
+/** A playlist or subtitle file shown as text in the read-only viewer. */
 export interface Source {
+  kind: "playlist" | "subtitles";
   url: string;
   text: string | null; // null while loading
   error: string | null;
@@ -38,6 +42,7 @@ export interface Source {
 export const tabId = signal<number | null>(null);
 export const tabTitle = signal<string | null>(null);
 export const detected = signal<DetectedPlaylist[]>([]);
+export const subtitles = signal<DetectedSubtitle[]>([]);
 export const job = signal<JobStatus | null>(null);
 export const settings = signal<Settings>({ concurrency: DEFAULT_CONCURRENCY });
 export const selection = signal<Selection | null>(null);

@@ -4,7 +4,7 @@
 
 import { browser, type Browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
-import { isPlaylistResponse } from "../lib/detect";
+import { isPlaylistResponse, isSubtitleResponse } from "../lib/detect";
 import { sanitizeFilename } from "../lib/filename";
 import { errorMessage } from "../lib/guards";
 import { replayableHeaders, type HttpHeader } from "../lib/headers";
@@ -89,6 +89,7 @@ async function getTabState(tabId: number | null): Promise<TabState> {
   }
   return {
     detected: tabId === null ? [] : await getDetected(tabId),
+    subtitles: tabId === null ? [] : await getDetected(tabId, "subtitles"),
     job,
     settings: await getSettings(),
   };
@@ -132,6 +133,28 @@ async function source(
   }
 }
 
+/** At most this many subtitle tracks per job. */
+const MAX_SUBTITLES = 20;
+
+/** Why the subtitle URLs cannot be used, or null if they can. */
+function subtitleUrlsProblem(urls: readonly string[]): string | null {
+  if (urls.length > MAX_SUBTITLES) {
+    return `at most ${String(MAX_SUBTITLES)} subtitle files can be added`;
+  }
+  for (const u of urls) {
+    let protocol = "";
+    try {
+      protocol = new URL(u).protocol;
+    } catch {
+      // stays empty
+    }
+    if (protocol !== "http:" && protocol !== "https:") {
+      return `not an http(s) subtitle URL: ${u}`;
+    }
+  }
+  return null;
+}
+
 async function start(input: StartSpec): Promise<StartResult> {
   const job = await getJob();
   if (job !== null && isActivePhase(job.phase)) {
@@ -139,13 +162,17 @@ async function start(input: StartSpec): Promise<StartResult> {
   }
   const { headers, ...rest } = input;
   const uriPrefix = normalizeUriPrefix(input.uriPrefix);
-  const problem = uriPrefix === null ? null : uriPrefixProblem(uriPrefix);
+  const subtitleUrls = [...new Set(input.subtitleUrls)];
+  const problem =
+    (uriPrefix === null ? null : uriPrefixProblem(uriPrefix)) ??
+    subtitleUrlsProblem(subtitleUrls);
   if (problem !== null) {
     return { ok: false, reason: problem };
   }
   const spec: JobSpec = {
     ...rest,
     uriPrefix,
+    subtitleUrls,
     filename: sanitizeFilename(input.filename),
     jobId: crypto.randomUUID(),
   };
@@ -370,6 +397,8 @@ export default defineBackground(() => {
       const headers = takeHeaders(details.requestId);
       if (isPlaylistResponse(details)) {
         enqueue(() => addDetected(tabId, details.url, headers));
+      } else if (isSubtitleResponse(details)) {
+        enqueue(() => addDetected(tabId, details.url, headers, "subtitles"));
       }
     },
     {

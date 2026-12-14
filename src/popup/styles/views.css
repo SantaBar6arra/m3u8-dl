@@ -70,6 +70,21 @@
   word-break: break-all;
 }
 
+/* A row whose name is also the label of its checkbox (subtitle picker). */
+.entry-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.entry-pick input {
+  flex: none;
+  margin: 0;
+}
+
 .paste {
   display: flex;
   flex: 1;

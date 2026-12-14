@@ -3,6 +3,7 @@ import { MAX_CONCURRENCY, MIN_CONCURRENCY } from "../../messages/job";
 import { fail, saveConcurrency, startJob } from "../actions";
 import { patchSelection, settings, type Selection } from "../state";
 import { Field } from "./Field";
+import { SubtitlePicker } from "./SubtitlePicker";
 
 /** File name, settings and the start button for a downloadable playlist. */
 export function JobForm({ sel }: { sel: Selection }) {
@@ -34,6 +35,7 @@ export function JobForm({ sel }: { sel: Selection }) {
         />
       </Field>
       {prefixProblem !== null && <p class="error">{prefixProblem}</p>}
+      <SubtitlePicker sel={sel} />
       <Field label="Parallel downloads">
         <input
           type="number"

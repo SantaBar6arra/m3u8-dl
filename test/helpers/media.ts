@@ -20,7 +20,7 @@ export function hasFfmpeg(): boolean {
 
 /** Generates the fixtures once if they are missing. */
 export function ensureFixtures(): void {
-  if (!existsSync(path.join(FIXTURES, "sepaudio/index.m3u8"))) {
+  if (!existsSync(path.join(FIXTURES, "subs/en.vtt"))) {
     execFileSync(path.join(ROOT, "scripts/make-fixtures.sh"), {
       stdio: "inherit",
     });
@@ -79,6 +79,45 @@ export function probe(file: string): ProbeInfo {
     .map(toStream)
     .filter((s): s is StreamInfo => s !== null);
   return { durationSec: Number(json.format.duration), streams };
+}
+
+/** Subtitle track `k` of an MP4 as WebVTT text, via the system ffmpeg. */
+export function subtitleText(file: string, k: number): string {
+  return execFileSync(
+    "ffmpeg",
+    [
+      "-v",
+      "error",
+      "-i",
+      file,
+      "-map",
+      `0:s:${String(k)}`,
+      "-f",
+      "webvtt",
+      "-",
+    ],
+    { encoding: "utf8" },
+  );
+}
+
+/** Each subtitle stream's name (the MP4 handler name), in stream order. */
+export function subtitleTitles(file: string): string[] {
+  const out = execFileSync(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-select_streams",
+      "s",
+      "-show_entries",
+      "stream_tags=handler_name",
+      "-of",
+      "csv=p=0",
+      file,
+    ],
+    { encoding: "utf8" },
+  );
+  return out.split("\n").filter((l) => l !== "");
 }
 
 /** stderr of a full decode; empty means ffmpeg found no errors. */

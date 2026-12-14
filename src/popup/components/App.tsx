@@ -20,7 +20,10 @@ export function App() {
   );
 }
 
-/** A job takes precedence, then an opened playlist, the viewer, the list. */
+/**
+ * A job takes precedence, then the viewer (it can be opened over a playlist
+ * to look at a subtitle file), an opened playlist, the list.
+ */
 function CurrentView() {
   const j = job.value;
   const sel = selection.value;
@@ -31,11 +34,11 @@ function CurrentView() {
   if (j !== null) {
     return <JobView job={j} />;
   }
-  if (sel !== null) {
-    return <DetailView sel={sel} />;
-  }
   if (src !== null) {
     return <SourceView src={src} />;
+  }
+  if (sel !== null) {
+    return <DetailView sel={sel} />;
   }
   return <ListView />;
 }

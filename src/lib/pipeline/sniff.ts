@@ -63,11 +63,23 @@ export function looksLikePackedAudio(b: Uint8Array): boolean {
   return id3 || frameSync || ac3;
 }
 
+/**
+ * A WebVTT file: "WEBVTT" (after an optional UTF-8 BOM) followed by the end
+ * of the file, a space, a tab or a line break (WebVTT spec, 4.1).
+ */
+export function looksLikeWebVtt(b: Uint8Array): boolean {
+  const start = b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf ? 3 : 0;
+  const head = new TextDecoder().decode(b.subarray(start, start + 7));
+  return /^WEBVTT(?:$|[ \t\r\n])/.test(head);
+}
+
 export function looksLike(
-  container: "ts" | "mp4" | "audio",
+  container: "ts" | "mp4" | "audio" | "vtt",
   b: Uint8Array,
 ): boolean {
   switch (container) {
+    case "vtt":
+      return looksLikeWebVtt(b);
     case "ts":
       return looksLikeMpegTs(b);
     case "mp4":

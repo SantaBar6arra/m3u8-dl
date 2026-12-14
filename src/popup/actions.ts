@@ -32,9 +32,11 @@ import {
   selection,
   settings,
   source,
+  subtitles,
   tabId,
   tabTitle,
   type Selection,
+  type Source,
 } from "./state";
 
 export function fail(e: unknown): void {
@@ -51,9 +53,15 @@ async function inspect(
   );
 }
 
-/** The page's headers for a detected playlist; none for a pasted URL. */
+/**
+ * The page's headers for a detected playlist or subtitle file; none for a
+ * pasted URL.
+ */
 function headersFor(url: string): HttpHeader[] {
-  return detected.value.find((d) => d.url === url)?.headers ?? [];
+  const found = [...detected.value, ...subtitles.value].find(
+    (d) => d.url === url,
+  );
+  return found?.headers ?? [];
 }
 
 /** Opens a playlist; a master playlist preselects its default variant. */
@@ -69,6 +77,7 @@ export async function selectPlaylist(url: string): Promise<void> {
     media: null,
     filename: defaultFilename(url, tabTitle.value),
     uriPrefix: "",
+    subtitleUrls: [],
     headers,
   };
   source.value = null;
@@ -116,9 +125,15 @@ export function closeSelection(): void {
   error.value = null;
 }
 
-/** Shows a playlist's text in the read-only viewer. */
-export async function viewSource(url: string): Promise<void> {
-  const loading = { url, text: null, error: null };
+/**
+ * Shows a playlist's or subtitle file's text in the read-only viewer, over
+ * the opened playlist if there is one (Back returns to it).
+ */
+export async function viewSource(
+  url: string,
+  kind: Source["kind"] = "playlist",
+): Promise<void> {
+  const loading: Source = { kind, url, text: null, error: null };
   source.value = loading;
   error.value = null;
   const res = await request(
@@ -129,12 +144,32 @@ export async function viewSource(url: string): Promise<void> {
     return; // closed or reopened meanwhile
   }
   source.value = res.ok
-    ? { url, text: res.text, error: null }
-    : { url, text: null, error: res.reason };
+    ? { kind, url, text: res.text, error: null }
+    : { kind, url, text: null, error: res.reason };
 }
 
 export function closeSource(): void {
   source.value = null;
+}
+
+/** Adds a detected subtitle file to the selection's job, or removes it. */
+export function toggleSubtitle(token: number, url: string, on: boolean): void {
+  const cur = selection.value;
+  if (cur?.token !== token) {
+    return;
+  }
+  const rest = cur.subtitleUrls.filter((u) => u !== url);
+  patchSelection(token, { subtitleUrls: on ? [...rest, url] : rest });
+}
+
+/**
+ * The ticked subtitle files still detected, in the list's order (which is
+ * the order of the MP4's subtitle tracks).
+ */
+function chosenSubtitles(sel: Selection): string[] {
+  return subtitles.value
+    .map((s) => s.url)
+    .filter((u) => sel.subtitleUrls.includes(u));
 }
 
 /** The chosen separate audio playlist, or null when audio is muxed in. */
@@ -165,6 +200,7 @@ export async function startJob(sel: Selection): Promise<void> {
         mediaPlaylistUrl: sel.media.url,
         audioPlaylistUrl: audioUrl(sel),
         uriPrefix,
+        subtitleUrls: chosenSubtitles(sel),
         filename: sel.filename,
         concurrency: settings.value.concurrency,
         maxAttempts: DEFAULT_MAX_ATTEMPTS,
@@ -216,6 +252,7 @@ export async function loadTabState(): Promise<void> {
     isTabState,
   );
   detected.value = s.detected;
+  subtitles.value = s.subtitles;
   job.value = s.job;
   settings.value = s.settings;
   loaded.value = true;
@@ -231,7 +268,11 @@ export function handlePushedMessage(msg: unknown): void {
     if (msg.status === null) {
       selection.value = null;
     }
-  } else if (msg.tabId === tabId.value) {
+  } else if (msg.tabId !== tabId.value) {
+    return;
+  } else if (msg.type === "detected") {
     detected.value = msg.detected;
+  } else {
+    subtitles.value = msg.subtitles;
   }
 }

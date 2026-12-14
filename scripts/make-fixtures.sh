@@ -16,14 +16,16 @@
 #   disc/    plain/ with an #EXT-X-DISCONTINUITY before segment 5
 #   sepaudio/ master playlist with a video-only fMP4 variant and separate
 #            audio renditions (English, DEFAULT=YES Deutsch), like CMAF sites
-#   index.html  page that fetches ?p=<playlist> so webRequest can see it
+#   subs/    WebVTT files for plain/ (en.vtt, de.vtt), like a site's <track>
+#   index.html  page that fetches ?p=<playlist> (and each ?s=<subtitles>) so
+#            webRequest can see them
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 out="$root/test/fixtures"
 rm -rf "$out"
 mkdir -p "$out"/{plain,aes,aes-noiv,low,master,midgop,fmp4,tsrange,fmp4range,disc}
-mkdir -p "$out"/sepaudio/{video,en,de}
+mkdir -p "$out"/sepaudio/{video,en,de} "$out"/subs
 
 src=(-f lavfi -i "testsrc2=size=640x360:rate=25"
   -f lavfi -i "sine=frequency=440:sample_rate=44100"
@@ -121,17 +123,42 @@ cat >"$out/sepaudio/index.m3u8" <<'EOF'
 video/index.m3u8
 EOF
 
+# Subtitles for the 30 s plain/ stream. The first cue starts at 5 s, so a
+# track whose times were shifted to the first cue would show it at 0 s.
+cat >"$out/subs/en.vtt" <<'EOF'
+WEBVTT
+
+00:00:05.000 --> 00:00:07.000
+Hello from the first cue
+
+00:00:12.500 --> 00:00:15.000
+And a second one
+EOF
+cat >"$out/subs/de.vtt" <<'EOF'
+WEBVTT
+
+00:00:05.000 --> 00:00:07.000
+Hallo vom ersten Untertitel
+EOF
+
 cat >"$out/index.html" <<'EOF'
 <!doctype html>
 <meta charset="utf-8" />
 <title>m3u8dl fixture page</title>
-<p>Fetches the playlist named in <code>?p=</code> (default plain/index.m3u8).</p>
+<p>Fetches the playlist named in <code>?p=</code> (default plain/index.m3u8)
+and each subtitle file named in <code>?s=</code>.</p>
 <pre id="out"></pre>
+<pre id="subs"></pre>
 <script>
-  const p = new URLSearchParams(location.search).get("p") || "plain/index.m3u8";
+  const q = new URLSearchParams(location.search);
+  const p = q.get("p") || "plain/index.m3u8";
   fetch(p).then((r) => r.text()).then((t) => {
     document.getElementById("out").textContent = t;
   });
+  Promise.all(q.getAll("s").map((s) => fetch(s).then((r) => r.text())))
+    .then((ts) => {
+      document.getElementById("subs").textContent = ts.join("\n");
+    });
 </script>
 EOF
 

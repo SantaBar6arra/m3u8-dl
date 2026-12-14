@@ -28,6 +28,12 @@ export interface DetectedPlaylist {
   headers: HttpHeader[];
 }
 
+/** A WebVTT file the tab loaded; same shape as a detected playlist. */
+export type DetectedSubtitle = DetectedPlaylist;
+
+/** What the service worker collects per tab. */
+export type DetectedKind = "playlists" | "subtitles";
+
 /** storage.local key of Settings; the popup writes it, the SW reads it. */
 export const SETTINGS_KEY = "settings";
 
@@ -75,6 +81,7 @@ export type SourceResult =
 
 export interface TabState {
   detected: DetectedPlaylist[];
+  subtitles: DetectedSubtitle[];
   job: JobStatus | null;
   settings: Settings;
 }
@@ -104,6 +111,12 @@ export type PopupEvent =
       tabId: number;
       detected: DetectedPlaylist[];
     }
+  | {
+      target: "popup";
+      type: "subtitles";
+      tabId: number;
+      subtitles: DetectedSubtitle[];
+    }
   | { target: "popup"; type: "job"; status: JobStatus | null };
 
 export function isDetectedPlaylist(x: unknown): x is DetectedPlaylist {
@@ -130,6 +143,7 @@ function isStartSpec(x: unknown): x is StartSpec {
     isString(x.mediaPlaylistUrl) &&
     isNullOr(x.audioPlaylistUrl, isString) &&
     isNullOr(x.uriPrefix, isString) &&
+    isArrayOf(x.subtitleUrls, isString) &&
     isString(x.filename) &&
     isInteger(x.concurrency) &&
     x.concurrency >= MIN_CONCURRENCY &&
@@ -198,6 +212,7 @@ export function isTabState(x: unknown): x is TabState {
   return (
     isRecord(x) &&
     isArrayOf(x.detected, isDetectedPlaylist) &&
+    isArrayOf(x.subtitles, isDetectedPlaylist) &&
     isNullOr(x.job, isJobStatus) &&
     isSettings(x.settings)
   );
@@ -243,6 +258,8 @@ export function isPopupEvent(x: unknown): x is PopupEvent {
   switch (x.type) {
     case "detected":
       return isInteger(x.tabId) && isArrayOf(x.detected, isDetectedPlaylist);
+    case "subtitles":
+      return isInteger(x.tabId) && isArrayOf(x.subtitles, isDetectedPlaylist);
     case "job":
       return isNullOr(x.status, isJobStatus);
     default:
